@@ -127,7 +127,14 @@ def backproject(depth, K):
     Points are returned in row-major pixel order.
     """
     # TODO 1: write your code here (see README).
-    raise NotImplementedError("TODO 1")
+    z = np.asarray(depth, float)
+    mask = z > 0
+    v, u = np.where(mask)
+    fx, fy = K[0, 0], K[1, 1]
+    cx, cy = K[0, 2], K[1, 2]
+    x = (u - cx) * z[mask] / fx
+    y = (v - cy) * z[mask] / fy
+    return np.stack((x, y, z[mask]), axis=-1)
 
 
 def project_points(points_cam, K, shape):
@@ -137,7 +144,19 @@ def project_points(points_cam, K, shape):
     inside the image.
     """
     # TODO 2: write your code here (see README).
-    raise NotImplementedError("TODO 2")
+    H, W = shape
+    z = points_cam[:, 2]
+    mask = z > 0
+    x, y = points_cam[mask, 0], points_cam[mask, 1]
+    u = np.round(K[0, 0] * x / z[mask] + K[0, 2]).astype(int)
+    v = np.round(K[1, 1] * y / z[mask] + K[1, 2]).astype(int)
+    valid = (u >= 0) & (u < W) & (v >= 0) & (v < H)
+    u, v, z = u[valid], v[valid], z[mask][valid]
+    sparse_depth = np.full((H, W), 0.0, dtype=np.float32)
+    for i in range(len(u)):
+        if sparse_depth[v[i], u[i]] == 0.0 or z[i] < sparse_depth[v[i], u[i]]:
+            sparse_depth[v[i], u[i]] = z[i]
+    return sparse_depth
 
 
 def sparse_lidar_like(depth, K, row_step=6, col_step=2):
